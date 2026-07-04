@@ -1,12 +1,19 @@
-__pycache__
-*.pyc
-*.pyo
-*.pyd
+# Python
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
 .Python
 env/
 venv/
-.env
+
+# Secrets & user data — match at ANY depth (plain 'config.yml' only
+# matches the repo root, which is how src/config/ nearly got baked in)
+**/.env
+**/config.yml
+**/reviews.db
+**/config/
+
+# VCS
 .git
 .gitignore
-reviews.db
-config.yml

@@ -1,3 +1,5 @@
 requests
 PyYAML
 Flask
+apprise
+waitress

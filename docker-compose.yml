@@ -1,6 +1,7 @@
 services:
   guarrdian:
-    image: ghcr.io/helico-pter/guarrdian:latest
+    # :dev has the newest features; switch to :latest for the stable channel
+    image: ghcr.io/helico-pter/guarrdian:dev
     build: .
     container_name: guarrdian
     restart: unless-stopped
@@ -9,3 +10,9 @@ services:
     volumes:
       # All persistent data (config.yml and reviews.db) lives here
       - ./config:/app/config
+    # environment:
+    #   # Optional HTTP basic auth for the web UI (unset = no login required)
+    #   - GUARRDIAN_USERNAME=admin
+    #   - GUARRDIAN_PASSWORD=changeme
+    #   # Log verbosity: DEBUG, INFO (default), WARNING, ERROR
+    #   - LOG_LEVEL=INFO
