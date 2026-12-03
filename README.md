@@ -51,13 +51,16 @@ Navigate to `http://YOUR_IP:9988` and go to the **⚙️ Configuration** tab to 
 - **IMDb Exact Matching:** When the Guardian embeds an IMDb reference in a review, guARRdian uses it for an exact `imdb:` lookup in Radarr/Sonarr — no fuzzy guessing needed.
 - **Robust Fuzzy Fallback:** Otherwise titles are matched using fuzzy title similarity **and** the review year, so remakes and same-named titles resolve to the correct entry. Low-confidence matches are skipped rather than adding the wrong film.
 - **Fix Match:** Got a wrong match anyway? Hit **Fix Match** on any review to pick the correct title from a poster-backed candidate list, re-search with your own term, or flip the item between 🎬 Movie (Radarr) and 📺 TV (Sonarr) if it was mis-classified.
-- **Rich Metadata:** Automatically resolves posters and direct links for IMDb, Letterboxd, and TVDb using your *arr libraries, with a **Refresh Posters** maintenance action in the config page.
+- **Rich Metadata & Direct *arr / Media Links:** Automatically resolves posters, YouTube trailers, and direct links for IMDb, Letterboxd, TVDb, **Radarr**, **Sonarr**, and **Plex / Jellyfin / Emby** (with optional External Browser URLs for reverse-proxy setups).
+- **Full Review Reader & Trailer Lightbox:** Stores full multi-paragraph Guardian review articles (with on-demand full-article loading for older cached rows) and plays trailers in an inline YouTube modal.
 
 ### Library & Automation
-- **Smart Library Sync:** One-click addition to Radarr/Sonarr with automatic detection of existing content.
-- **Tagging:** Assign Radarr/Sonarr tags (with autocomplete) that are applied to everything guARRdian adds — perfect for tracking what came from a critic's recommendation.
-- **Auto-Sync:** Optionally send highly-rated (5-star) reviews to your *arrs automatically.
-- **Ignore List:** Not interested in a review? Ignore it and it stays out of your way permanently.
+- **One-Click Row Sync & Overrides:** Instant per-row `+ Radarr` / `+ Sonarr` AJAX sync without page reloads, plus an inline `▾` options picker for Quality Profile, Root Folder, Movie Minimum Availability, or TV Season Monitoring (*First Season*, *Latest Season*, *Pilot*, etc.).
+- **Rich Availability Status:** Displays live **Downloaded** (with quality/episode counts like `Bluray-1080p` or `8/8 eps`), **Partial**, **Monitored · Missing**, and **Unreleased** badges from Radarr and Sonarr.
+- **Tagging & Dynamic Critic/Star Tags:** Assign static Radarr/Sonarr tags (with autocomplete) plus optional automatic tags for the critic (`critic-peter-bradshaw`) and star rating (`guardian-5star`).
+- **Per-Critic Auto-Sync Rules:** Set a global star threshold alongside per-critic overrides (e.g. auto-sync `4★+` from favourite critics and `5★` globally, or restrict auto-sync solely to chosen critics).
+- **Custom Import List Feeds:** Native `/feed/radarr.json` and `/feed/sonarr.json` endpoints (filterable by `min_stars`, `reviewer`, and optional `token`) with a live URL builder in Configuration.
+- **Ignore List:** Ignore items individually or in bulk, with an **Ignored** view to inspect or restore them at any time.
 
 ### Notifications
 - **Apprise-powered Notifications:** Get notified about new reviews, successful adds, and failures via **Notifiarr, Gotify, Discord, Telegram, ntfy, Slack, Pushover and 100+ other services** — just paste Apprise URLs into the config page.
@@ -88,6 +91,7 @@ guARRdian has been designed with a clean, standard layout to ensure ease of depl
 | `GUARRDIAN_USERNAME` / `GUARRDIAN_PASSWORD` | unset | Enable HTTP basic auth for the web UI (both must be set) |
 | `LOG_LEVEL` | `INFO` | Logging verbosity: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `HOST` / `PORT` | `0.0.0.0` / `9988` | Bind address and port |
+| `GUARRDIAN_CONFIG_DIR` | `config` | Directory storing `config.yml` and `reviews.db` |
 
 ## 🛠️ Development & Building
 

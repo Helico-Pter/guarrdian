@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set base_route = 'index' if view == 'home' else ('ignored' if view == 'ignored' else 'history') %}
+
+<header class="theme-toggle-container">
+    <div style="flex-grow: 1;">
+        <div class="top-contributors-label"><i class="fas fa-award"></i> TOP CONTRIBUTORS</div>
+        <div class="reviewer-list" style="margin-bottom: 0;">
+            <a href="{{ url_for(base_route, reviewer='all', min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
+               class="reviewer-item {% if selected_reviewer == 'all' %}active{% endif %}">
+                <div class="reviewer-img all-icon">ALL</div>
+                <span>All</span>
+            </a>
+            {% for rev in ui_reviewers.top %}
+            <a href="{{ url_for(base_route, reviewer=rev.tag, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
+               class="reviewer-item {% if selected_reviewer == rev.tag %}active{% endif %}"
+               title="{{ rev.name }} ({{ rev.review_count }} reviews)">
+                {% set _ri = rev.image_url or 'favicons/favicon-32x32.png' %}
+                {% set img_path = _ri if _ri.startswith('http') else url_for('static', filename=_ri) %}
+                <img src="{{ img_path }}" class="reviewer-img" alt="{{ rev.name }}" width="80" height="80" loading="eager">
+                <span>{{ rev.name }}</span>
+            </a>
+            {% endfor %}
+
+            <div class="other-reviewers-container">
+                <select class="other-reviewers-select" onchange="if(this.value) window.location.href=this.value">
+                    <option value="{{ url_for(base_route, reviewer='all', min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}">-- All Reviewers --</option>
+                    {% for rev in ui_reviewers.others %}
+                    <option value="{{ url_for(base_route, reviewer=rev.tag, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
+                            {% if selected_reviewer == rev.tag %}selected{% endif %}>
+                        {{ rev.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="card">
+    <div class="controls-header">
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <div class="brand-logo">gu<span>ARR</span>dian</div>
+            {% if view == 'home' %}
+                <form method="POST" style="margin:0; display: flex; gap: 8px;">
+                    <button type="submit" name="action" value="force_fetch" class="refresh-btn" title="Fetch latest Guardian reviews now">↻ Force Refresh</button>
+                    <button type="submit" name="action" value="force_sync" class="refresh-btn" title="Re-sync library &amp; download status with Radarr/Sonarr">⇄ Sync Library</button>
+                </form>
+                {% if fetch_msg %}
+                    <span style="color:var(--btn-sync); font-weight:bold; font-size: 14px;">{{ fetch_msg }}</span>
+                {% endif %}
+            {% elif view == 'history' %}
+                <span style="opacity:0.8; font-size: 14px;">Total Synced: <strong>{{ total_count }}</strong></span>
+            {% elif view == 'ignored' %}
+                <span style="opacity:0.8; font-size: 14px;">Ignored Reviews: <strong>{{ total_count }}</strong></span>
+                {% if fetch_msg %}
+                    <span style="color:var(--btn-sync); font-weight:bold; font-size: 14px;">{{ fetch_msg }}</span>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <div class="filter-group">
+            <span>Filter:</span>
+            <a href="{{ url_for(base_route, reviewer=selected_reviewer, min_stars=min_stars, media_type='all', q=search_query or None) }}"
+               class="filter-btn {% if selected_media_type == 'all' %}active{% endif %}">All</a>
+            <a href="{{ url_for(base_route, reviewer=selected_reviewer, min_stars=min_stars, media_type='movie', q=search_query or None) }}"
+               class="filter-btn {% if selected_media_type == 'movie' %}active{% endif %}">Movies</a>
+            <a href="{{ url_for(base_route, reviewer=selected_reviewer, min_stars=min_stars, media_type='tv', q=search_query or None) }}"
+               class="filter-btn {% if selected_media_type == 'tv' %}active{% endif %}">TV Shows</a>
+        </div>
+
+        <form method="GET" action="{{ url_for(base_route) }}" id="filter-form" style="margin:0; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <input type="hidden" name="reviewer" value="{{ selected_reviewer }}">
+            <input type="hidden" name="media_type" value="{{ selected_media_type }}">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <div class="tag-autocomplete">
+                    <input type="search" id="picker_search_input" name="q" value="{{ search_query }}"
+                           placeholder="🔍 Search title or critic…" autocomplete="off"
+                           style="padding:6px 10px; border-radius:5px; border:1px solid var(--border-color); background:var(--th-bg); color:inherit; min-width:185px;">
+                    <div class="tag-suggestions" id="picker_search_suggestions"></div>
+                </div>
+                {% if search_query %}
+                    <a href="{{ url_for(base_route, reviewer=selected_reviewer, min_stars=min_stars, media_type=selected_media_type) }}"
+                       class="filter-btn" title="Clear search">✕</a>
+                {% endif %}
+            </div>
+            <div class="star-widget-container">
+                <span>{% if view == 'home' %}Min Rating:{% else %}Filter Rating:{% endif %}</span>
+                <div class="stars-container">
+                    <span class="star" data-value="1">★</span><span class="star" data-value="2">★</span>
+                    <span class="star" data-value="3">★</span><span class="star" data-value="4">★</span>
+                    <span class="star" data-value="5">★</span>
+                </div>
+                <span id="star-label-text" style="font-weight:bold; width: 70px;">{{ min_stars }}+ Stars</span>
+                <input type="hidden" name="min_stars" id="min_stars_input" value="{{ min_stars }}">
+            </div>
+        </form>
+    </div>
+
+    {% if view == 'home' and search_query %}
+    <div style="margin-bottom: 20px; background: var(--th-bg); border: 1px solid var(--border-color); border-radius: 5px; padding: 12px 15px;">
+        <h3 style="margin:0;">🌐 From the Guardian archive</h3>
+        <div style="opacity:0.7; font-size:12px; margin:4px 0 8px;">
+            All reviews matching “{{ search_query }}” on theguardian.com — anything not yet in guARRdian can be added from here.
+        </div>
+        <div id="gsearch_results"><div style="opacity:0.7; padding:8px;">Searching the Guardian…</div></div>
+    </div>
+    {% endif %}
+
+    {% if sync_results %}
+    <div style="background: var(--th-bg); border: 1px solid var(--border-color); padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <h3 style="margin-top:0;">Sync Progress Results:</h3>
+        <table style="margin-top:0;">
+            <tr><th>Title</th><th>Type</th><th>Status</th></tr>
+            {% for item in sync_results %}
+            <tr>
+                <td>{{ item.title }}</td>
+                <td>{{ item.type | upper }}</td>
+                <td style="font-weight: bold; color: {% if 'Added' in item.status or 'Already' in item.status %}var(--btn-sync){% else %}#dc3545{% endif %}">
+                    {{ item.status }}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+
+    {% set show_checkboxes = (view == 'home' or view == 'ignored') %}
+    <form method="POST" action="{{ url_for(base_route, reviewer=selected_reviewer, min_stars=min_stars, media_type=selected_media_type, page=page, q=search_query or None) }}">
+        {% if search_query %}
+        <h3 style="margin:6px 0 10px;">
+            📋 {% if view == 'history' %}Synced Matches{% elif view == 'ignored' %}Ignored Matches{% else %}Already in guARRdian{% endif %}
+            <span style="opacity:0.6; font-weight:normal; font-size:13px;">
+                ({{ total_count }} match{{ 'es' if total_count != 1 else '' }} for “{{ search_query }}”)
+            </span>
+        </h3>
+        {% endif %}
+
+        {% if reviews and view == 'home' %}
+        <div class="bulk-actions">
+            <button type="submit" name="action" value="sync" class="sync-btn">Send Selected to *arr</button>
+            <button type="submit" name="action" value="ignore" class="secondary-btn" title="Hide selected reviews permanently">🚫 Ignore Selected</button>
+        </div>
+        {% elif reviews and view == 'ignored' %}
+        <div class="bulk-actions">
+            <button type="submit" name="action" value="unignore" class="sync-btn">↩ Restore Selected to Picker</button>
+        </div>
+        {% endif %}
+
+        <table id="reviews-table">
+            <tr>
+                {% if show_checkboxes %}
+                <th class="checkbox-cell"><input type="checkbox" onclick="toggleAll(this)" title="Select All"></th>
+                {% endif %}
+                <th style="width: 70px;">Poster</th>
+                <th style="width: 100px;">Date</th>
+                <th>Details</th>
+                <th>Reviewer</th>
+                <th style="width: 80px;">Rating</th>
+                <th class="links-cell">Links</th>
+            </tr>
+            {% for item in reviews %}
+            <tr>
+                {% if show_checkboxes %}
+                <td class="checkbox-cell">
+                    {% if view == 'ignored' or item.status == 'new' %}
+                        <input type="checkbox" name="selected_items" value="{{ item.guardian_url }}:::{{ item.type }}:::{{ item.title }}">
+                    {% else %}
+                        <i class="fas fa-check-circle" style="color: var(--btn-sync); font-size: 1.2em;" title="Already Synced"></i>
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td>
+                    {% if item.poster_url %}
+                        <img src="{{ item.poster_url }}" class="poster-img" alt="" loading="lazy">
+                    {% else %}
+                        <div class="poster-img">No Poster</div>
+                    {% endif %}
+                </td>
+                <td>{{ item.date }}</td>
+                <td>
+                    <strong>{{ item.title }}</strong> ({{ item.type | upper }})
+                    <div class="library-badge-slot">
+                        {% if item.library_badge %}
+                        <div class="lib-badge lib-badge-{{ item.library_badge.state }}">
+                            <i class="fas {{ item.library_badge.icon }}"></i> {{ item.library_badge.label }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <details class="review-details">
+                        <summary>Read Review</summary>
+                        <div class="review-body">{{ item.review_text }}</div>
+                        <div class="review-reader-bar">
+                            {% if item.needs_full_fetch %}
+                            <button type="button" class="gsearch-btn fetch-full-review-btn"
+                                    style="font-size:11px; padding:3px 8px;"
+                                    data-gurl="{{ item.guardian_url }}">📖 Load Full Review</button>
+                            {% endif %}
+                            {% if (item.review_text or '')|length > 900 %}
+                            <button type="button" class="gsearch-btn expand-review-btn"
+                                    style="font-size:11px; padding:3px 8px;">▾ Expand full height</button>
+                            {% endif %}
+                        </div>
+                    </details>
+
+                    <div class="fixmatch-wrap">
+                        <div class="row-actions">
+                            {% if view == 'home' and item.status == 'new' %}
+                            <span class="quick-add-wrap">
+                                <span class="quick-add-group">
+                                    <button type="button" class="quick-add-btn"
+                                            title="Add directly with default settings"
+                                            data-gurl="{{ item.guardian_url }}">
+                                        ＋ {{ 'Radarr' if item.type == 'movie' else 'Sonarr' }}
+                                    </button>
+                                    <button type="button" class="quick-add-opts-btn"
+                                            title="Choose Quality Profile, Root Folder, or Season Monitoring"
+                                            data-gurl="{{ item.guardian_url }}"
+                                            data-type="{{ item.type }}">▾</button>
+                                </span>
+                            </span>
+                            {% endif %}
+
+                            <button type="button" class="gsearch-btn trailer-btn"
+                                    style="font-size:11px; padding:3px 8px;"
+                                    title="Watch trailer"
+                                    data-gurl="{{ item.guardian_url }}"
+                                    data-title="{{ item.title }}"
+                                    data-search-url="{{ item.trailer_search_url }}">▶ Trailer</button>
+
+                            <button type="button" class="gsearch-btn fixmatch-btn"
+                                    style="font-size:11px; padding:3px 8px;"
+                                    title="Wrong film/show matched? Pick the right one."
+                                    data-gurl="{{ item.guardian_url }}"
+                                    data-type="{{ item.type }}"
+                                    data-title="{{ item.title }}">🔧 Fix Match</button>
+
+                            {% if view == 'home' and item.status != 'ignored' %}
+                            <button type="submit" name="ignore_single" value="{{ item.guardian_url }}"
+                                    class="gsearch-btn" style="font-size:11px; padding:3px 8px; opacity:0.8;"
+                                    title="Hide this review permanently">🚫 Ignore</button>
+                            {% elif view == 'ignored' %}
+                            <button type="submit" name="unignore_single" value="{{ item.guardian_url }}"
+                                    class="gsearch-btn" style="font-size:11px; padding:3px 8px;"
+                                    title="Move back to Review Picker">↩ Restore</button>
+                            {% endif %}
+                        </div>
+                        <div class="quick-add-panel"></div>
+                        <div class="fixmatch-panel" style="display:none; margin-top:8px;"></div>
+                    </div>
+                </td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        {% set rimg = item.reviewer_image or 'favicons/favicon-32x32.png' %}
+                        <img src="{% if rimg.startswith('http') %}{{ rimg }}{% else %}{{ url_for('static', filename=rimg) }}{% endif %}"
+                             style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #2c2c2c;"
+                             alt="" width="30" height="30">
+                        {{ item.reviewer }}
+                    </div>
+                </td>
+                <td class="rating-cell" style="color:var(--star-active); font-weight:bold; font-size: 16px;">
+                    {% if item.rating > 0 %}{{ '★' * item.rating }}{% else %}Unrated{% endif %}
+                </td>
+                <td class="links-cell">
+                    <div class="link-icons">
+                        <a href="{{ item.guardian_url }}" target="_blank" rel="noopener noreferrer" title="Guardian Review" class="icon-guardian">G</a>
+                        {% if item.imdb_url %}
+                        <a href="{{ item.imdb_url }}" target="_blank" rel="noopener noreferrer" title="IMDb" class="icon-imdb"><i class="fab fa-imdb"></i></a>
+                        {% endif %}
+                        {% if item.letterboxd_url %}
+                        <a href="{{ item.letterboxd_url }}" target="_blank" rel="noopener noreferrer" title="Letterboxd" class="icon-letterboxd"><i class="fab fa-square-letterboxd"></i></a>
+                        {% endif %}
+                        {% if item.tvdb_url %}
+                        <a href="{{ item.tvdb_url }}" target="_blank" rel="noopener noreferrer" title="TVDb" class="icon-tvdb"><i class="fas fa-tv"></i></a>
+                        {% endif %}
+                        {% if item.arr_link %}
+                        <a href="{{ item.arr_link.url }}" target="_blank" rel="noopener noreferrer"
+                           title="{{ item.arr_link.title }}"
+                           class="icon-arr icon-{{ item.arr_link.service }} {% if not item.arr_link.is_synced %}arr-unsynced{% endif %}">
+                            {% if item.arr_link.service == 'radarr' %}
+                            <svg viewBox="0 0 32 32" aria-hidden="true">
+                                <rect width="32" height="32" rx="7" fill="#1f2328" stroke="#ffc230" stroke-width="1.6"/>
+                                <polygon points="10,7 25,16 10,25" fill="#ffc230"/>
+                                <circle cx="10" cy="7" r="2.1" fill="#ffffff"/>
+                            </svg>
+                            {% else %}
+                            <svg viewBox="0 0 32 32" aria-hidden="true">
+                                <rect width="32" height="32" rx="7" fill="#182430" stroke="#35c5f4" stroke-width="1.6"/>
+                                <circle cx="16" cy="16" r="9.5" fill="none" stroke="#35c5f4" stroke-width="2.4" stroke-dasharray="42 18"/>
+                                <circle cx="16" cy="16" r="5.2" fill="none" stroke="#35c5f4" stroke-width="2.2"/>
+                                <circle cx="16" cy="16" r="2.2" fill="#ffffff"/>
+                            </svg>
+                            {% endif %}
+                        </a>
+                        {% endif %}
+                        {% if item.media_link %}
+                        <a href="{{ item.media_link.url }}" target="_blank" rel="noopener noreferrer"
+                           title="{{ item.media_link.title }}"
+                           class="icon-media icon-media-{{ item.media_link.type }}">
+                            <i class="fas fa-play"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{{ 7 if show_checkboxes else 6 }}" style="text-align:center; padding: 30px; opacity: 0.75;">
+                    {% if view == 'history' %}
+                        {% if search_query %}
+                            No synced titles match “{{ search_query }}”.
+                        {% else %}
+                            Your sync history is empty for this filter. Go to the Review Picker to start adding content!
+                        {% endif %}
+                    {% elif view == 'ignored' %}
+                        No ignored reviews found.
+                    {% else %}
+                        {% if search_query %}
+                            Nothing in your guARRdian list matches “{{ search_query }}” — check the Guardian archive results above to add it.
+                        {% else %}
+                            No reviews found matching your filter. Try adjusting your stars or reviewer selection!
+                        {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </form>
+</main>
+
+<div id="trailer-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <strong id="trailer-modal-title">🎬 Trailer</strong>
+            <div style="display:flex; gap:12px; align-items:center;">
+                <a id="trailer-modal-ext" href="#" target="_blank" rel="noopener noreferrer" style="font-size:12px;">Open on YouTube ↗</a>
+                <button type="button" id="trailer-modal-close" class="refresh-btn" style="padding:3px 9px;">✕</button>
+            </div>
+        </div>
+        <div id="trailer-modal-body"></div>
+    </div>
+</div>
+
+{% if total_pages and total_pages > 1 %}
+<footer class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for(base_route, page=page-1, reviewer=selected_reviewer, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}" class="page-link">&laquo; Prev</a>
+    {% endif %}
+
+    <span class="page-info">Page {{ page }} of {{ total_pages }} ({{ total_count }} total)</span>
+
+    {% if page < total_pages %}
+    <a href="{{ url_for(base_route, page=page+1, reviewer=selected_reviewer, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}" class="page-link">Next &raquo;</a>
+    {% endif %}
+</footer>
+{% endif %}
+{% endblock %}

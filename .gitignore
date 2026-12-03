@@ -27,10 +27,10 @@ ENV/
 
 # Configuration and Database
 config/
+*.db
+*.db-wal
+*.db-shm
 .env
-
-# Docker
-.dockerignore
 
 # OS
 .DS_Store

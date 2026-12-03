@@ -12,6 +12,8 @@ venv/
 **/.env
 **/config.yml
 **/reviews.db
+**/*.db-wal
+**/*.db-shm
 **/config/
 
 # VCS

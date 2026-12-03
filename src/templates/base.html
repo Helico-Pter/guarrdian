@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ config.ui.theme }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>guARRdian Sync</title>
+
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('apple_touch_icon') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicons/favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicons/favicon-16x16.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='favicons/site.webmanifest') }}">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('favicon') }}">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_version) }}">
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="{{ url_for('index') }}" class="nav-link {% if view == 'home' %}active{% endif %}">
+            📰 Review Picker
+        </a>
+        <a href="{{ url_for('history') }}" class="nav-link {% if view == 'history' %}active{% endif %}">
+            📜 Sync History
+            {% if status_counts and status_counts.synced %}
+                <span class="nav-count">{{ status_counts.synced }}</span>
+            {% endif %}
+        </a>
+        {% if view == 'ignored' or (status_counts and status_counts.ignored > 0) %}
+        <a href="{{ url_for('ignored') }}" class="nav-link {% if view == 'ignored' %}active{% endif %}">
+            🚫 Ignored
+            {% if status_counts and status_counts.ignored %}
+                <span class="nav-count">{{ status_counts.ignored }}</span>
+            {% endif %}
+        </a>
+        {% endif %}
+        <a href="{{ url_for('settings') }}" class="nav-link {% if view == 'settings' %}active{% endif %}">
+            ⚙️ Configuration
+        </a>
+        <form method="POST" action="{{ url_for('toggle_theme') }}" style="margin:0; margin-left:auto; display:flex;">
+            <button type="submit" class="theme-btn" title="Toggle Light/Dark Mode">
+                {% if config.ui.theme == 'dark' %}
+                    <i class="fas fa-sun"></i>
+                {% else %}
+                    <i class="fas fa-moon"></i>
+                {% endif %}
+            </button>
+        </form>
+    </nav>
+
+    {% block content %}{% endblock %}
+
+    <script id="guarrdian-page-data" type="application/json">{{ page_data | tojson }}</script>
+    <script src="{{ url_for('static', filename='app.js', v=asset_version) }}"></script>
+</body>
+</html>

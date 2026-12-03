@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="card">
+    <h2>⚙️ System Configuration</h2>
+    <p>Update your connection details below. Settings are stored persistently in <code>config/config.yml</code>.</p>
+
+    {% if save_msg %}
+        <div class="alert-banner {% if save_msg.startswith('⚠️') %}alert-warning{% else %}alert-success{% endif %}">
+            {{ save_msg }}
+        </div>
+    {% endif %}
+
+    <form method="POST">
+        <input type="hidden" name="action" value="save_settings">
+        <div class="settings-grid">
+            <!-- Guardian API -->
+            <div class="settings-section">
+                <h3 style="margin-top:0;">📰 The Guardian API</h3>
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="text" name="guardian_api_key" value="{{ config.guardian.api_key }}">
+                </div>
+                <div class="form-group">
+                    <button type="submit" name="action" value="test_guardian" class="refresh-btn" style="padding: 4px 10px; font-size: 11px;">🔌 Test Connection</button>
+                </div>
+                <div class="form-group">
+                    <label>Max Reviews per Critic CLI Fetch (1–200)</label>
+                    <input type="number" name="guardian_fetch_limit" min="1" max="200" value="{{ config.guardian.get('fetch_limit', 30) }}">
+                </div>
+                <div class="form-group">
+                    <label>Background Check Interval (minutes)</label>
+                    <input type="number" name="guardian_fetch_interval_minutes" min="1" value="{{ config.guardian.get('fetch_interval_minutes', 15) }}">
+                    <small style="opacity:0.7; font-size: 10px;">How often guARRdian scans the Guardian for new reviews in the background.</small>
+                </div>
+            </div>
+
+            <!-- Appearance -->
+            <div class="settings-section">
+                <h3 style="margin-top:0;">🎨 Appearance</h3>
+                <div class="form-group">
+                    <label>Theme</label>
+                    <select name="ui_theme">
+                        <option value="dark" {% if config.ui.theme == 'dark' %}selected{% endif %}>Dark Mode</option>
+                        <option value="light" {% if config.ui.theme == 'light' %}selected{% endif %}>Light Mode</option>
+                        <option value="retro90s" {% if config.ui.theme == 'retro90s' %}selected{% endif %}>Retro 90s</option>
+                        <option value="guardian" {% if config.ui.theme == 'guardian' %}selected{% endif %}>The Guardian</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <input type="checkbox" name="ui_hide_synced" value="1" {% if config.ui.hide_synced %}checked{% endif %}>
+                    <label style="margin:0;">Hide Already Synced Items on Picker</label>
+                </div>
+            </div>
+
+            <!-- Radarr -->
+            <div class="settings-section">
+                <h3 style="margin-top:0;">🎬 Radarr (Movies)</h3>
+                <div class="form-group">
+                    <label>URL (e.g., http://192.168.1.10:7878)</label>
+                    <input type="text" name="radarr_url" value="{{ config.radarr.url }}">
+                </div>
+                <div class="form-group">
+                    <label>External Browser URL <span style="opacity:0.65; font-weight:normal;">(optional)</span></label>
+                    <input type="text" name="radarr_external_url" value="{{ config.radarr.get('external_url', '') }}" placeholder="Leave blank to use URL above (e.g. https://radarr.example.com)">
+                    <small style="opacity:0.7; font-size: 10px;">Used for clickable Radarr item links when your browser address differs from an internal Docker hostname.</small>
+                </div>
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="text" name="radarr_api_key" value="{{ config.radarr.api_key }}">
+                </div>
+                <div class="form-group">
+                    <button type="submit" name="action" value="test_radarr" class="refresh-btn" style="padding: 4px 10px; font-size: 11px;">🔌 Test Connection</button>
+                </div>
+                <div class="form-group">
+                    <label>Root Folder Path</label>
+                    <input type="text" name="radarr_root_folder_path" list="radarr_folders_list" value="{{ config.radarr.root_folder_path }}" placeholder="As Radarr sees it">
+                    {% if radarr_folders %}
+                    <datalist id="radarr_folders_list">
+                        {% for f in radarr_folders %}<option value="{{ f.path }}"></option>{% endfor %}
+                    </datalist>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <label style="margin-bottom:0;">Quality Profile</label>
+                        <button type="submit" name="action" value="load_profiles" class="refresh-btn" style="padding: 2px 8px; font-size: 11px;">🔄 Load</button>
+                    </div>
+                    {% if radarr_profiles %}
+                    <select name="radarr_quality_profile_id">
+                        {% for p in radarr_profiles %}
+                        <option value="{{ p.id }}" {% if config.radarr.quality_profile_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    {% else %}
+                    <input type="number" name="radarr_quality_profile_id" value="{{ config.radarr.quality_profile_id }}">
+                    <small style="opacity:0.7; font-size: 10px;">Enter ID manually or click 'Load'.</small>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label>Tags</label>
+                    <div class="tag-autocomplete">
+                        <input type="text" id="radarr_tags_input" name="radarr_tags" value="{{ config.radarr.get('tags', '') }}" placeholder="e.g. guardian, must-watch" autocomplete="off">
+                        <div class="tag-suggestions" id="radarr_tags_suggestions"></div>
+                    </div>
+                    <small style="opacity:0.7; font-size: 10px;">Comma-separated. Applied to every movie guARRdian adds; new tags are created automatically.</small>
+                </div>
+                <div class="form-row">
+                    <input type="checkbox" name="radarr_search_on_add" value="1" {% if config.radarr.get('search_on_add', True) %}checked{% endif %}>
+                    <label style="margin:0;">Trigger Search on Add</label>
+                </div>
+            </div>
+
+            <!-- Sonarr -->
+            <div class="settings-section">
+                <h3 style="margin-top:0;">📺 Sonarr (TV Shows)</h3>
+                <div class="form-group">
+                    <label>URL (e.g., http://192.168.1.10:8989)</label>
+                    <input type="text" name="sonarr_url" value="{{ config.sonarr.url }}">
+                </div>
+                <div class="form-group">
+                    <label>External Browser URL <span style="opacity:0.65; font-weight:normal;">(optional)</span></label>
+                    <input type="text" name="sonarr_external_url" value="{{ config.sonarr.get('external_url', '') }}" placeholder="Leave blank to use URL above (e.g. https://sonarr.example.com)">
+                    <small style="opacity:0.7; font-size: 10px;">Used for clickable Sonarr item links when your browser address differs from an internal Docker hostname.</small>
+                </div>
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="text" name="sonarr_api_key" value="{{ config.sonarr.api_key }}">
+                </div>
+                <div class="form-group">
+                    <button type="submit" name="action" value="test_sonarr" class="refresh-btn" style="padding: 4px 10px; font-size: 11px;">🔌 Test Connection</button>
+                </div>
+                <div class="form-group">
+                    <label>Root Folder Path</label>
+                    <input type="text" name="sonarr_root_folder_path" list="sonarr_folders_list" value="{{ config.sonarr.root_folder_path }}" placeholder="As Sonarr sees it">
+                    {% if sonarr_folders %}
+                    <datalist id="sonarr_folders_list">
+                        {% for f in sonarr_folders %}<option value="{{ f.path }}"></option>{% endfor %}
+                    </datalist>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <label style="margin-bottom:0;">Quality Profile</label>
+                        <button type="submit" name="action" value="load_profiles" class="refresh-btn" style="padding: 2px 8px; font-size: 11px;">🔄 Load</button>
+                    </div>
+                    {% if sonarr_profiles %}
+                    <select name="sonarr_quality_profile_id">
+                        {% for p in sonarr_profiles %}
+                        <option value="{{ p.id }}" {% if config.sonarr.quality_profile_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    {% else %}
+                    <input type="number" name="sonarr_quality_profile_id" value="{{ config.sonarr.quality_profile_id }}">
+                    <small style="opacity:0.7; font-size: 10px;">Enter ID manually or click 'Load'.</small>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label>Tags</label>
+                    <div class="tag-autocomplete">
+                        <input type="text" id="sonarr_tags_input" name="sonarr_tags" value="{{ config.sonarr.get('tags', '') }}" placeholder="e.g. guardian, must-watch" autocomplete="off">
+                        <div class="tag-suggestions" id="sonarr_tags_suggestions"></div>
+                    </div>
+                    <small style="opacity:0.7; font-size: 10px;">Comma-separated. Applied to every series guARRdian adds; new tags are created automatically.</small>
+                </div>
+                <div class="form-row">
+                    <input type="checkbox" name="sonarr_search_on_add" value="1" {% if config.sonarr.get('search_on_add', True) %}checked{% endif %}>
+                    <label style="margin:0;">Trigger Search on Add</label>
+                </div>
+            </div>
+
+            <!-- Media Server: Plex / Jellyfin / Emby -->
+            <div class="settings-section" style="grid-column: span 2;">
+                <h3 style="margin-top:0;">🍿 Media Server Deep Links (Plex / Jellyfin / Emby)</h3>
+                <div class="settings-grid" style="gap: 15px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Media Server Type</label>
+                        {% set mstype = config.media_server.get('type', '') %}
+                        <select name="media_server_type">
+                            <option value="" {% if not mstype %}selected{% endif %}>Disabled</option>
+                            <option value="plex" {% if mstype == 'plex' %}selected{% endif %}>Plex</option>
+                            <option value="jellyfin" {% if mstype == 'jellyfin' %}selected{% endif %}>Jellyfin</option>
+                            <option value="emby" {% if mstype == 'emby' %}selected{% endif %}>Emby</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>API Key / X-Plex-Token</label>
+                        <input type="text" name="media_server_api_key" value="{{ config.media_server.get('api_key', '') }}" placeholder="Jellyfin/Emby API key or X-Plex-Token">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Server URL (e.g., http://192.168.1.10:8096 or :32400)</label>
+                        <input type="text" name="media_server_url" value="{{ config.media_server.get('url', '') }}">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>External Browser URL <span style="opacity:0.65; font-weight:normal;">(optional)</span></label>
+                        <input type="text" name="media_server_external_url" value="{{ config.media_server.get('external_url', '') }}" placeholder="e.g. https://jellyfin.example.com or https://app.plex.tv/desktop">
+                    </div>
+                </div>
+                <div style="margin-top: 12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <button type="submit" name="action" value="test_media_server" class="refresh-btn" style="padding: 5px 12px; font-size: 12px;">🔌 Test Media Server</button>
+                    <small style="opacity:0.7; font-size: 11px;">Adds a Play button in the Links box for synced titles that opens the item directly in Plex, Jellyfin, or Emby.</small>
+                </div>
+            </div>
+
+            <!-- Automation, Per-Critic Rules & Dynamic Tags -->
+            <div class="settings-section" style="grid-column: span 2;">
+                <h3 style="margin-top:0;">🤖 Automation, Per-Critic Rules &amp; Dynamic Tagging</h3>
+                <div style="display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap;">
+                    <div class="form-row" style="margin-bottom: 0;">
+                        <input type="checkbox" name="auto_sync_enabled" value="1" {% if config.auto_sync.enabled %}checked{% endif %}>
+                        <label style="margin:0;">Enable Auto-Sync</label>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; width: 220px;">
+                        <label>Global Default Threshold</label>
+                        {% set gmin = config.auto_sync.get('min_stars', 5) %}
+                        <select name="auto_sync_min_stars">
+                            <option value="5" {% if gmin == 5 %}selected{% endif %}>5★ reviews</option>
+                            <option value="4" {% if gmin == 4 %}selected{% endif %}>4★ and up</option>
+                            <option value="3" {% if gmin == 3 %}selected{% endif %}>3★ and up</option>
+                            <option value="2" {% if gmin == 2 %}selected{% endif %}>2★ and up</option>
+                            <option value="1" {% if gmin == 1 %}selected{% endif %}>All rated reviews (1★+)</option>
+                            <option value="0" {% if gmin == 0 %}selected{% endif %}>Off — Per-Critic Rules Only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <label style="font-weight:bold; font-size:13px; display:block; margin-bottom:6px;">Per-Critic Auto-Sync Overrides</label>
+                    <div id="critic-rules-container">
+                        {% for c_tag, c_stars in (config.auto_sync.get('critic_rules') or {}).items() %}
+                        <div class="critic-rule-row">
+                            <select name="critic_rule_tag" style="min-width:200px;">
+                                {% for r in all_reviewers %}
+                                <option value="{{ r.tag }}" {% if r.tag == c_tag %}selected{% endif %}>{{ r.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="critic_rule_stars" style="width:120px;">
+                                <option value="5" {% if c_stars == 5 %}selected{% endif %}>5★ only</option>
+                                <option value="4" {% if c_stars == 4 %}selected{% endif %}>4★ and up</option>
+                                <option value="3" {% if c_stars == 3 %}selected{% endif %}>3★ and up</option>
+                                <option value="2" {% if c_stars == 2 %}selected{% endif %}>2★ and up</option>
+                                <option value="1" {% if c_stars == 1 %}selected{% endif %}>1★ and up</option>
+                            </select>
+                            <button type="button" class="refresh-btn remove-critic-rule-btn" style="padding:5px 10px;">✕</button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" id="add-critic-rule-btn" class="refresh-btn" style="font-size:12px; padding:5px 12px; margin-top:4px;">＋ Add Critic Rule</button>
+                    <small style="opacity:0.7; font-size:11px; display:block; margin-top:6px;">
+                        Override the global star threshold for specific critics (e.g. auto-sync 4★+ from Peter Bradshaw or Lucy Mangan while keeping 5★ globally).
+                    </small>
+                </div>
+
+                <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color); display:flex; gap:26px; flex-wrap:wrap;">
+                    <div class="form-row" style="margin-bottom:0;">
+                        <input type="checkbox" name="auto_sync_tag_with_critic" value="1" {% if config.auto_sync.get('tag_with_critic') %}checked{% endif %}>
+                        <label style="margin:0;">Auto-tag *arr adds with critic slug (e.g. <code>critic-peter-bradshaw</code>)</label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0;">
+                        <input type="checkbox" name="auto_sync_tag_with_stars" value="1" {% if config.auto_sync.get('tag_with_stars') %}checked{% endif %}>
+                        <label style="margin:0;">Auto-tag *arr adds with star rating (e.g. <code>guardian-5star</code>)</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Custom Import List JSON Feeds -->
+            <div class="settings-section" style="grid-column: span 2;">
+                <h3 style="margin-top:0;">📡 Custom Import List Feeds (Radarr &amp; Sonarr)</h3>
+                <p style="font-size:13px; opacity:0.85; margin-top:0;">
+                    Point Radarr or Sonarr's built-in <strong>Settings → Import Lists → Custom Lists</strong> at guARRdian's JSON endpoints to subscribe natively.
+                </p>
+                <div class="settings-grid" style="gap:14px; margin-bottom:12px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Builder: Min Stars</label>
+                        {% set fstars = config.feeds.get('default_min_stars', 4) %}
+                        <select id="feed_builder_stars" name="feeds_default_min_stars">
+                            <option value="5" {% if fstars == 5 %}selected{% endif %}>5★ only</option>
+                            <option value="4" {% if fstars == 4 %}selected{% endif %}>4★ and up</option>
+                            <option value="3" {% if fstars == 3 %}selected{% endif %}>3★ and up</option>
+                            <option value="2" {% if fstars == 2 %}selected{% endif %}>2★ and up</option>
+                            <option value="1" {% if fstars == 1 %}selected{% endif %}>1★ and up</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Builder: Filter by Critic</label>
+                        <select id="feed_builder_reviewer">
+                            <option value="all">All Critics</option>
+                            {% for r in all_reviewers %}
+                            <option value="{{ r.tag }}">{{ r.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Feed Access Token <span style="opacity:0.65; font-weight:normal;">({% if auth_enabled %}recommended while Basic Auth is enabled{% else %}optional{% endif %})</span></label>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="feeds_token_input" name="feeds_token" value="{{ config.feeds.get('token', '') }}" placeholder="Leave blank for open feed access, or set a token">
+                        <button type="submit" name="action" value="generate_feed_token" class="refresh-btn" style="white-space:nowrap; font-size:12px;">🎲 Generate Token</button>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label>Radarr Custom List URL</label>
+                    <div class="feed-url-box">
+                        <input type="text" id="radarr_feed_url" readonly value="{{ host_base_url }}/feed/radarr.json">
+                        <button type="button" class="refresh-btn copy-feed-btn" data-target="radarr_feed_url" style="font-size:12px;">📋 Copy</button>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Sonarr Custom List URL</label>
+                    <div class="feed-url-box">
+                        <input type="text" id="sonarr_feed_url" readonly value="{{ host_base_url }}/feed/sonarr.json">
+                        <button type="button" class="refresh-btn copy-feed-btn" data-target="sonarr_feed_url" style="font-size:12px;">📋 Copy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notifications -->
+            <div class="settings-section" style="grid-column: span 2;">
+                <h3 style="margin-top:0;">🔔 Notifications</h3>
+                <div class="form-row" style="margin-bottom: 12px;">
+                    <input type="checkbox" name="notifications_enabled" value="1" {% if config.notifications.get('enabled') %}checked{% endif %}>
+                    <label style="margin:0;">Enable Notifications</label>
+                </div>
+                <div class="form-group">
+                    <label>Notification URLs <span style="opacity:0.7; font-weight:normal;">(one per line)</span></label>
+                    <textarea name="notifications_urls" rows="4" style="width:100%; font-family: monospace; font-size: 12px;"
+                              placeholder="gotify://gotify.example.com/AzToKeN&#10;notifiarr://apikey@channel_id&#10;discord://webhook_id/webhook_token&#10;ntfy://ntfy.sh/my_topic&#10;tgram://bottoken/ChatID">{{ config.notifications.get('urls', '') }}</textarea>
+                    <small style="opacity:0.7; font-size: 11px; display:block; margin-top:5px;">
+                        Powered by <strong>Apprise</strong> — supports Notifiarr, Gotify, Discord, Telegram, ntfy, Pushover, Slack, Matrix and 100+ more.
+                        See the <a href="https://github.com/caronc/apprise/wiki" target="_blank" rel="noopener noreferrer" style="color: var(--btn-sync);">URL format list</a>. Lines starting with <code>#</code> are ignored.
+                    </small>
+                </div>
+                <div style="display: flex; gap: 30px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+                    <div class="form-row" style="margin-bottom:0;">
+                        <input type="checkbox" name="notifications_on_add" value="1" {% if config.notifications.get('on_add', True) %}checked{% endif %}>
+                        <label style="margin:0;">Notify when titles are added to *arr</label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0;">
+                        <input type="checkbox" name="notifications_on_new_reviews" value="1" {% if config.notifications.get('on_new_reviews') %}checked{% endif %}>
+                        <label style="margin:0;">Notify when new reviews are discovered</label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0;">
+                        <input type="checkbox" name="notifications_on_error" value="1" {% if config.notifications.get('on_error') %}checked{% endif %}>
+                        <label style="margin:0;">Notify on failed adds / no-match</label>
+                    </div>
+                    <button type="submit" name="action" value="test_notification" class="refresh-btn" style="padding: 6px 14px; font-size: 12px;">📨 Send Test</button>
+                </div>
+            </div>
+
+            <!-- Maintenance -->
+            <div class="settings-section" style="grid-column: span 2;">
+                <h3 style="margin-top:0;">🔧 Maintenance</h3>
+                <div style="display:flex; gap:15px; align-items:center; flex-wrap:wrap;">
+                    <button type="submit" name="action" value="refresh_metadata" class="refresh-btn" style="padding: 6px 14px; font-size: 12px;">🖼️ Refresh Posters &amp; Metadata</button>
+                    <small style="opacity:0.7; font-size: 11px;">Re-fetches missing posters, IMDb/Letterboxd/TVDb links, trailer IDs, and Radarr/Sonarr item slugs in the background.</small>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" name="action" value="save_settings" class="sync-btn" style="width: 100%; font-size: 16px; margin-top: 25px;">Save Settings</button>
+    </form>
+</main>
+{% endblock %}
