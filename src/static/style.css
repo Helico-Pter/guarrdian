@@ -155,7 +155,6 @@ body {
 }
 [data-theme="retro90s"] .reviewer-img { border-radius: 0 !important; border: 2px inset #fff !important; }
 [data-theme="retro90s"] .icon-guardian,
-[data-theme="retro90s"] .icon-arr svg,
 [data-theme="retro90s"] .icon-media { border-radius: 0 !important; }
 
 [data-theme="guardian"] body { font-family: 'GuardianTextEgyptian', Georgia, serif; }
@@ -489,13 +488,21 @@ a { color: var(--link-color); text-decoration: none; }
 .icon-letterboxd { color: #00e054; }
 .icon-tvdb { color: #3eb4e4; }
 
-.icon-arr svg {
+/* Official Radarr / Sonarr logos (same assets the apps serve in their own UI) */
+.icon-arr .arr-logo {
     width: 26px;
     height: 26px;
-    border-radius: 6px;
     display: block;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    object-fit: contain;
 }
+/* Radarr's in-app logo is white+yellow (for its dark header); use its dark variant on light themes */
+.icon-arr .arr-logo-on-light { display: none; }
+[data-theme="light"] .icon-arr .arr-logo-on-dark,
+[data-theme="guardian"] .icon-arr .arr-logo-on-dark,
+[data-theme="retro90s"] .icon-arr .arr-logo-on-dark { display: none; }
+[data-theme="light"] .icon-arr .arr-logo-on-light,
+[data-theme="guardian"] .icon-arr .arr-logo-on-light,
+[data-theme="retro90s"] .icon-arr .arr-logo-on-light { display: block; }
 .icon-arr.arr-unsynced { opacity: 0.78; }
 .icon-arr.arr-unsynced:hover { opacity: 1; }
 

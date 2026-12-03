@@ -280,18 +280,10 @@
                            title="{{ item.arr_link.title }}"
                            class="icon-arr icon-{{ item.arr_link.service }} {% if not item.arr_link.is_synced %}arr-unsynced{% endif %}">
                             {% if item.arr_link.service == 'radarr' %}
-                            <svg viewBox="0 0 32 32" aria-hidden="true">
-                                <rect width="32" height="32" rx="7" fill="#1f2328" stroke="#ffc230" stroke-width="1.6"/>
-                                <polygon points="10,7 25,16 10,25" fill="#ffc230"/>
-                                <circle cx="10" cy="7" r="2.1" fill="#ffffff"/>
-                            </svg>
+                            <img src="{{ url_for('static', filename='icons/radarr.svg') }}" class="arr-logo arr-logo-on-dark" alt="Radarr" width="26" height="26">
+                            <img src="{{ url_for('static', filename='icons/radarr-light.svg') }}" class="arr-logo arr-logo-on-light" alt="Radarr" width="26" height="26">
                             {% else %}
-                            <svg viewBox="0 0 32 32" aria-hidden="true">
-                                <rect width="32" height="32" rx="7" fill="#182430" stroke="#35c5f4" stroke-width="1.6"/>
-                                <circle cx="16" cy="16" r="9.5" fill="none" stroke="#35c5f4" stroke-width="2.4" stroke-dasharray="42 18"/>
-                                <circle cx="16" cy="16" r="5.2" fill="none" stroke="#35c5f4" stroke-width="2.2"/>
-                                <circle cx="16" cy="16" r="2.2" fill="#ffffff"/>
-                            </svg>
+                            <img src="{{ url_for('static', filename='icons/sonarr.svg') }}" class="arr-logo" alt="Sonarr" width="26" height="26">
                             {% endif %}
                         </a>
                         {% endif %}
