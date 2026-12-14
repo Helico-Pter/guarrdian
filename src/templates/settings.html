@@ -12,7 +12,10 @@
     {% endif %}
 
     <form method="POST">
-        <input type="hidden" name="action" value="save_settings">
+        {# Default (Enter-key) submitter: first submit button in the form saves settings.
+           A hidden input here would be sent alongside every button's own action. #}
+        <button type="submit" name="action" value="save_settings" tabindex="-1" aria-hidden="true"
+                style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;"></button>
         <div class="settings-grid">
             <!-- Guardian API -->
             <div class="settings-section">
@@ -294,7 +297,7 @@
 
                 <div class="form-group">
                     <label>Feed Access Token <span style="opacity:0.65; font-weight:normal;">({% if auth_enabled %}recommended while Basic Auth is enabled{% else %}optional{% endif %})</span></label>
-                    <div style="display:flex; gap:8px;">
+                    <div class="feed-url-box">
                         <input type="text" id="feeds_token_input" name="feeds_token" value="{{ config.feeds.get('token', '') }}" placeholder="Leave blank for open feed access, or set a token">
                         <button type="submit" name="action" value="generate_feed_token" class="refresh-btn" style="white-space:nowrap; font-size:12px;">🎲 Generate Token</button>
                     </div>

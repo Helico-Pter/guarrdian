@@ -6,22 +6,24 @@
 <header class="theme-toggle-container">
     <div style="flex-grow: 1;">
         <div class="top-contributors-label"><i class="fas fa-award"></i> TOP CONTRIBUTORS</div>
-        <div class="reviewer-list" style="margin-bottom: 0;">
-            <a href="{{ url_for(base_route, reviewer='all', min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
-               class="reviewer-item {% if selected_reviewer == 'all' %}active{% endif %}">
-                <div class="reviewer-img all-icon">ALL</div>
-                <span>All</span>
-            </a>
-            {% for rev in ui_reviewers.top %}
-            <a href="{{ url_for(base_route, reviewer=rev.tag, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
-               class="reviewer-item {% if selected_reviewer == rev.tag %}active{% endif %}"
-               title="{{ rev.name }} ({{ rev.review_count }} reviews)">
-                {% set _ri = rev.image_url or 'favicons/favicon-32x32.png' %}
-                {% set img_path = _ri if _ri.startswith('http') else url_for('static', filename=_ri) %}
-                <img src="{{ img_path }}" class="reviewer-img" alt="{{ rev.name }}" width="80" height="80" loading="eager">
-                <span>{{ rev.name }}</span>
-            </a>
-            {% endfor %}
+        <div class="reviewer-strip-wrap">
+            <div class="reviewer-list" style="margin-bottom: 0;">
+                <a href="{{ url_for(base_route, reviewer='all', min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
+                   class="reviewer-item {% if selected_reviewer == 'all' %}active{% endif %}">
+                    <div class="reviewer-img all-icon">ALL</div>
+                    <span>All</span>
+                </a>
+                {% for rev in ui_reviewers.top %}
+                <a href="{{ url_for(base_route, reviewer=rev.tag, min_stars=min_stars, media_type=selected_media_type, q=search_query or None) }}"
+                   class="reviewer-item {% if selected_reviewer == rev.tag %}active{% endif %}"
+                   title="{{ rev.name }} ({{ rev.review_count }} reviews)">
+                    {% set _ri = rev.image_url or 'favicons/favicon-32x32.png' %}
+                    {% set img_path = _ri if _ri.startswith('http') else url_for('static', filename=_ri) %}
+                    <img src="{{ img_path }}" class="reviewer-img" alt="{{ rev.name }}" width="80" height="80" loading="eager">
+                    <span>{{ rev.name }}</span>
+                </a>
+                {% endfor %}
+            </div>
 
             <div class="other-reviewers-container">
                 <select class="other-reviewers-select" onchange="if(this.value) window.location.href=this.value">
@@ -139,17 +141,19 @@
 
         {% if reviews and view == 'home' %}
         <div class="bulk-actions">
+            <label class="mobile-select-all"><input type="checkbox" onclick="toggleAll(this)"> Select All</label>
             <button type="submit" name="action" value="sync" class="sync-btn">Send Selected to *arr</button>
             <button type="submit" name="action" value="ignore" class="secondary-btn" title="Hide selected reviews permanently">🚫 Ignore Selected</button>
         </div>
         {% elif reviews and view == 'ignored' %}
         <div class="bulk-actions">
+            <label class="mobile-select-all"><input type="checkbox" onclick="toggleAll(this)"> Select All</label>
             <button type="submit" name="action" value="unignore" class="sync-btn">↩ Restore Selected to Picker</button>
         </div>
         {% endif %}
 
         <table id="reviews-table">
-            <tr>
+            <tr class="table-header-row">
                 {% if show_checkboxes %}
                 <th class="checkbox-cell"><input type="checkbox" onclick="toggleAll(this)" title="Select All"></th>
                 {% endif %}
@@ -161,7 +165,7 @@
                 <th class="links-cell">Links</th>
             </tr>
             {% for item in reviews %}
-            <tr>
+            <tr class="review-row {% if not show_checkboxes %}review-row-no-cb{% endif %}">
                 {% if show_checkboxes %}
                 <td class="checkbox-cell">
                     {% if view == 'ignored' or item.status == 'new' %}
@@ -171,15 +175,15 @@
                     {% endif %}
                 </td>
                 {% endif %}
-                <td>
+                <td class="poster-cell">
                     {% if item.poster_url %}
                         <img src="{{ item.poster_url }}" class="poster-img" alt="" loading="lazy">
                     {% else %}
                         <div class="poster-img">No Poster</div>
                     {% endif %}
                 </td>
-                <td>{{ item.date }}</td>
-                <td>
+                <td class="date-cell">{{ item.date }}</td>
+                <td class="details-cell">
                     <strong>{{ item.title }}</strong> ({{ item.type | upper }})
                     <div class="library-badge-slot">
                         {% if item.library_badge %}
@@ -251,13 +255,13 @@
                         <div class="fixmatch-panel" style="display:none; margin-top:8px;"></div>
                     </div>
                 </td>
-                <td>
-                    <div style="display: flex; align-items: center; gap: 10px;">
+                <td class="reviewer-cell">
+                    <div class="reviewer-meta">
                         {% set rimg = item.reviewer_image or 'favicons/favicon-32x32.png' %}
                         <img src="{% if rimg.startswith('http') %}{{ rimg }}{% else %}{{ url_for('static', filename=rimg) }}{% endif %}"
                              style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #2c2c2c;"
                              alt="" width="30" height="30">
-                        {{ item.reviewer }}
+                        <span>{{ item.reviewer }}</span>
                     </div>
                 </td>
                 <td class="rating-cell" style="color:var(--star-active); font-weight:bold; font-size: 16px;">
@@ -298,7 +302,7 @@
                 </td>
             </tr>
             {% else %}
-            <tr>
+            <tr class="empty-row">
                 <td colspan="{{ 7 if show_checkboxes else 6 }}" style="text-align:center; padding: 30px; opacity: 0.75;">
                     {% if view == 'history' %}
                         {% if search_query %}

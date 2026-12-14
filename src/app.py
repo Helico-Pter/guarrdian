@@ -571,7 +571,10 @@ def settings():
     save_msg = ""
 
     if request.method == "POST":
-        action = request.form.get("action", "")
+        # Prefer the specific button that was clicked over a generic save action,
+        # in case more than one 'action' value is submitted.
+        submitted = [a for a in request.form.getlist("action") if a]
+        action = next((a for a in submitted if a != "save_settings"), "save_settings" if submitted else "")
 
         if action == "save_settings":
             _apply_settings_form(config, request.form)
